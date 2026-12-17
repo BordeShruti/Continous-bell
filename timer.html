@@ -1,0 +1,182 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Continuous Bell Timer</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #101827;
+    color: white;
+    text-align: center;
+    padding-top: 70px;
+}
+h1 { color: #60a5fa; }
+#timer {
+    font-size: 75px;
+    font-weight: bold;
+    margin: 35px;
+}
+button {
+    padding: 14px 25px;
+    margin: 8px;
+    font-size: 18px;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+}
+.start { background: #22c55e; }
+.pause { background: #f59e0b; }
+.reset { background: #ef4444; color: white; }
+#status {
+    font-size: 20px;
+    color: #facc15;
+}
+</style>
+</head>
+<body>
+
+<h1>🔔 Continuous Bell Timer</h1>
+
+<div id="timer">00:00</div>
+<div id="status">Ready to Start</div>
+
+<button class="start" onclick="startTimer()">Start</button>
+<button class="pause" onclick="pauseTimer()">Pause</button>
+<button class="reset" onclick="resetTimer()">Reset</button>
+
+<script>
+let startTime = 0;
+let elapsed = 0;
+let interval = null;
+let audioContext;
+
+
+
+function playBell(count) {
+    if (!audioContext) {
+        audioContext = new (
+            window.AudioContext ||
+            window.webkitAudioContext
+        )();
+    }
+
+    audioContext.resume();
+
+    for (let i = 0; i < count; i++) {
+        setTimeout(() => {
+            const now = audioContext.currentTime;
+
+            // Rich temple bell frequencies
+            const frequencies = [
+                440, 554.37, 659.25,
+                880, 1108.73, 1320,
+                1760
+            ];
+
+            frequencies.forEach((freq, index) => {
+                const oscillator = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+
+                oscillator.type = "sine";
+                oscillator.frequency.value = freq;
+
+                const volume = 0.65 / (index + 1);
+
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.exponentialRampToValueAtTime(
+                    volume, now + 0.025
+                );
+                gain.gain.exponentialRampToValueAtTime(
+                    0.0001, now + 4
+                );
+
+                oscillator.connect(gain);
+                gain.connect(audioContext.destination);
+
+                oscillator.start(now);
+                oscillator.stop(now + 4);
+            });
+
+        }, i * 1500);
+    }
+}
+
+
+
+function updateTimer() {
+    const totalSeconds = Math.floor(
+        elapsed + (Date.now() - startTime) / 1000
+    );
+
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+
+    document.getElementById("timer").textContent =
+        String(minutes).padStart(2, "0") + ":" +
+        String(seconds).padStart(2, "0");
+
+    // Starting bell is handled in startTimer()
+
+    if (totalSeconds >= 240 && !fourMinuteBell) {
+        playBell(1);
+        fourMinuteBell = true;
+        document.getElementById("status").textContent =
+            "4 Minutes Completed - 1 Bell 🔔";
+    }
+
+    if (totalSeconds >= 300 && lastFiveMinute !==
+        Math.floor(totalSeconds / 300)) {
+        playBell(2);
+        lastFiveMinute = Math.floor(totalSeconds / 300);
+        document.getElementById("status").textContent =
+            "5 Minute Milestone - 2 Bells 🔔🔔";
+    }
+}
+
+let fourMinuteBell = false;
+let lastFiveMinute = 0;
+
+function startTimer() {
+    if (interval) return;
+
+    if (audioContext) audioContext.resume();
+
+    if (elapsed === 0) {
+        playBell(1);
+        document.getElementById("status").textContent =
+            "Timer Started 🔔";
+    }
+
+    startTime = Date.now();
+    interval = setInterval(updateTimer, 100);
+}
+
+function pauseTimer() {
+    if (!interval) return;
+
+    elapsed += (Date.now() - startTime) / 1000;
+    clearInterval(interval);
+    interval = null;
+
+    document.getElementById("status").textContent =
+        "Paused";
+}
+
+function resetTimer() {
+    clearInterval(interval);
+    interval = null;
+    elapsed = 0;
+    fourMinuteBell = false;
+    lastFiveMinute = 0;
+
+    document.getElementById("timer").textContent = "00:00";
+    document.getElementById("status").textContent =
+        "Ready to Start";
+}
+</script>
+
+</body>
+</html>
